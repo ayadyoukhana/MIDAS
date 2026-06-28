@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MIDAS Gold Advisor</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MIDAS" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <meta name="theme-color" content="#C9A84C" />
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --gold: #C9A84C;
+      --gold-dim: #8B6914;
+      --bg: #0D0D0D;
+      --card: #141414;
+      --border: #252525;
+      --green: #4ADE80;
+      --red: #F87171;
+      --yellow: #FCD34D;
+      --muted: #5A5A5A;
+      --text: #E0E0E0;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bot: env(safe-area-inset-bottom, 0px);
+    }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Header ── */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(10,10,10,0.95);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(var(--safe-top) + 12px) 18px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-dim));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 800; color: #000;
+    }
+    .logo-text { font-size: 17px; font-weight: 700; color: var(--gold); letter-spacing: 0.06em; }
+    .logo-sub { font-size: 10px; color: var(--muted); margin-top: 1px; }
+
+    .refresh-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: opacity 0.2s;
+    }
+    .refresh-btn:active { opacity: 0.6; }
+    .refresh-btn:disabled { opacity: 0.35; cursor: default; }
+
+    /* ── Nav tabs ── */
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 99;
+    }
+    .tab {
+      flex: 1;
+      padding: 12px 0;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+    /* ── Page sections ── */
+    .page { display: none; padding: 16px; padding-bottom: calc(var(--safe-bot) + 20px); }
+    .page.active { display: block; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+
+    .section-label {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+
+    /* ── Signal ── */
+    .signal-card { border-top: 3px solid var(--gold); }
+    .signal-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .signal-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 4px 12px; border-radius: 20px;
+      font-size: 12px; font-weight: 600; margin-top: 6px;
+    }
+    .signal-text { font-size: 38px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+    .price-now { font-size: 26px; font-weight: 700; color: var(--gold); }
+    .price-label { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+    .price-target { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .analysis-text { font-size: 13px; line-height: 1.65; color: #C8C8C8; }
+
+    .action-box {
+      border-radius: 10px;
+      padding: 13px 15px;
+      margin-top: 14px;
+    }
+    .action-label { font-size: 10px; letter-spacing: 0.1em; margin-bottom: 5px; }
+    .action-text { font-size: 13px; color: var(--text); line-height: 1.5; }
+    .action-time { font-size: 10px; color: var(--muted); margin-top: 5px; }
+
+    /* ── Loading skeleton ── */
+    .skeleton {
+      background: linear-gradient(90deg, var(--card) 25%, #1E1E1E 50%, var(--card) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 6px;
+      height: 16px;
+    }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    /* ── Alerts ── */
+    .alert-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      border: 1px solid transparent;
+    }
+    .alert-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 3px; flex-shrink: 0; }
+    .alert-msg { font-size: 13px; line-height: 1.5; flex: 1; }
+    .alert-time { font-size: 10px; color: var(--muted); white-space: nowrap; }
+
+    /* ── Stats ── */
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-box {
+      background: #0F0F0F;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .stat-val { font-size: 18px; font-weight: 700; margin-top: 4px; }
+    .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+    /* ── Chat ── */
+    .chat-messages {
+      min-height: 320px;
+      max-height: 420px;
+      overflow-y: auto;
+      margin-bottom: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .msg-wrap { display: flex; margin-bottom: 12px; }
+    .msg-wrap.user { justify-content: flex-end; }
+    .msg-bubble {
+      max-width: 82%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .msg-wrap.user .msg-bubble {
+      background: rgba(201,168,76,0.15);
+      border: 1px solid rgba(201,168,76,0.3);
+      border-radius: 16px 16px 4px 16px;
+      color: var(--text);
+    }
+    .msg-wrap.ai .msg-bubble {
+      background: #1A1A1A;
+      border: 1px solid var(--border);
+      border-radius: 16px 16px 16px 4px;
+      color: #D0D0D0;
+    }
+    .chat-empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 60px 20px 20px;
+      line-height: 1.6;
+    }
+    .quick-chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .quick-chips::-webkit-scrollbar { display: none; }
+    .chip {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      -webkit-tap-highlight-color: transparent;
+      flex-shrink: 0;
+    }
+    .chip:active { background: var(--border); }
+
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .chat-input {
+      flex: 1;
+      background: #0D0D0D;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 10px 16px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      -webkit-appearance: none;
+    }
+    .chat-input::placeholder { color: var(--muted); }
+    .send-btn {
+      background: var(--gold);
+      border: none;
+      border-radius: 22px;
+      padding: 10px 18px;
+      color: #000;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      white-space: nowrap;
+    }
+    .send-btn:active { opacity: 0.75; }
+    .send-btn:disabled { opacity: 0.35; cursor: default; }
+
+    .disclaimer {
+      text-align: center;
+      font-size: 10px;
+      color: var(--muted);
+      padding: 6px 0 2px;
+      line-height: 1.5;
+    }
+
+    /* ── Install banner ── */
+    #install-banner {
+      display: none;
+      background: linear-gradient(135deg, #1A1400, #0D0D0D);
+      border: 1px solid var(--gold);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 0 16px 16px;
+      align-items: center;
+      gap: 12px;
+    }
+    #install-banner.visible { display: flex; }
+    .install-text { flex: 1; font-size: 13px; line-height: 1.5; }
+    .install-text strong { color: var(--gold); }
+    .install-btn {
+      background: var(--gold);
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      color: #000;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">M</div>
+    <div>
+      <div class="logo-text">MIDAS</div>
+      <div class="logo-sub">Gold Market Advisor · AI</div>
+    </div>
+  </div>
+  <button class="refresh-btn" id="refreshBtn" onclick="runAnalysis()">↻ Refresh</button>
+</div>
+
+<!-- Install Banner (shown on mobile browsers) -->
+<div id="install-banner">
+  <div class="install-text">
+    <strong>Add to Home Screen</strong><br>
+    Tap <strong>Share → Add to Home Screen</strong> in Safari to install MIDAS as an app.
+  </div>
+  <button class="install-btn" onclick="document.getElementById('install-banner').remove()">Got it</button>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" onclick="showTab('signal', this)">📊 Signal</div>
+  <div class="tab" onclick="showTab('alerts', this)">🔔 Alerts</div>
+  <div class="tab" onclick="showTab('stats', this)">📈 Stats</div>
+  <div class="tab" onclick="showTab('chat', this)">💬 Ask</div>
+</div>
+
+<!-- ══ SIGNAL PAGE ══ -->
+<div class="page active" id="page-signal">
+  <div class="card signal-card" id="signalCard">
+    <div class="section-label">Current Signal · IAU ETF</div>
+    <div class="skeleton" style="height:48px;width:180px;margin-bottom:8px"></div>
+    <div class="skeleton" style="height:14px;width:240px;margin-bottom:16px"></div>
+    <div class="divider"></div>
+    <div class="skeleton" style="height:12px;margin-bottom:6px"></div>
+    <div class="skeleton" style="height:12px;width:85%;margin-bottom:6px"></div>
+    <div class="skeleton" style="height:12px;width:70%"></div>
+  </div>
+  <div class="disclaimer">Refresh anytime for a live AI analysis of gold market conditions.</div>
+</div>
+
+<!-- ══ ALERTS PAGE ══ -->
+<div class="page" id="page-alerts">
+  <div class="card">
+    <div class="section-label">Market Alerts</div>
+    <div id="alertsList"></div>
+  </div>
+  <div class="card">
+    <div class="section-label">Why These Matter For You</div>
+    <p class="analysis-text">You hold IAU ETF. These alerts directly affect gold price movement and the best time to add more or hold your position.</p>
+  </div>
+</div>
+
+<!-- ══ STATS PAGE ══ -->
+<div class="page" id="page-stats">
+  <div class="card">
+    <div class="section-label">Gold Market Snapshot · June 2026</div>
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-label">Gold / oz</div>
+        <div class="stat-val" style="color:#C9A84C">$4,210</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">IAU Price</div>
+        <div class="stat-val" style="color:#C9A84C">~$86</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">All-Time High</div>
+        <div class="stat-val" style="color:#F87171">$5,589</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Drop from ATH</div>
+        <div class="stat-val" style="color:#F87171">-25%</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">12-Month Return</div>
+        <div class="stat-val" style="color:#4ADE80">+38%</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">JP Morgan Target</div>
+        <div class="stat-val" style="color:#4ADE80">$6,000</div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-label">Your Investment Snapshot</div>
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-label">You Invest</div>
+        <div class="stat-val" style="color:#C9A84C">$1,000</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Every</div>
+        <div class="stat-val">3 months</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Strategy</div>
+        <div class="stat-val" style="font-size:13px">Split Buy</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">IAU Shares Now</div>
+        <div class="stat-val">~11 shares</div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-label">Analyst Year-End Targets 2026</div>
+    <div id="analystBars"></div>
+  </div>
+</div>
+
+<!-- ══ CHAT PAGE ══ -->
+<div class="page" id="page-chat">
+  <div class="card">
+    <div class="section-label">Ask MIDAS — English or Arabic</div>
+    <div class="chat-messages" id="chatMessages">
+      <div class="chat-empty">
+        Ask me anything about gold, your IAU investment, when to buy or sell, risks, and more.<br><br>
+        اسألني بالعربي أو الإنجليزي 🥇
+      </div>
+    </div>
+    <div class="quick-chips" id="quickChips">
+      <button class="chip" onclick="fillInput('Should I buy now?')">Should I buy now?</button>
+      <button class="chip" onclick="fillInput('ما هي المخاطر؟')">ما هي المخاطر؟</button>
+      <button class="chip" onclick="fillInput('Best time to sell?')">Best time to sell?</button>
+      <button class="chip" onclick="fillInput('متى يرتفع الذهب؟')">متى يرتفع الذهب؟</button>
+      <button class="chip" onclick="fillInput('How much IAU should I buy?')">How much to buy?</button>
+    </div>
+    <div class="chat-input-row">
+      <input class="chat-input" id="chatInput" type="text"
+        placeholder="Ask in English or Arabic..."
+        onkeydown="if(event.key==='Enter') sendChat()" />
+      <button class="send-btn" id="sendBtn" onclick="sendChat()">Send ↑</button>
+    </div>
+  </div>
+  <div class="disclaimer">MIDAS is AI-powered. Not financial advice. Always consult a licensed advisor.</div>
+</div>
+
+<script>
+  // ── Service Worker ──
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW registration failed:', err));
+  }
+
+  // Show install banner on non-standalone mobile Safari
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+  if (isIOS && !isStandalone) {
+    document.getElementById('install-banner').classList.add('visible');
+  }
+
+  // ── Tabs ──
+  function showTab(name, el) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+    el.classList.add('active');
+  }
+
+  // ── Alerts data ──
+  const alertsData = [
+    { type: 'danger', msg: 'High volatility expected — CPI data & Fed signals this week', time: 'Today' },
+    { type: 'warning', msg: 'Gold down 25% from ATH — analysts call it a buying window', time: '2h ago' },
+    { type: 'info', msg: 'JP Morgan holds $6,000 year-end target for gold', time: '5h ago' },
+    { type: 'info', msg: 'Central banks bought 244 tonnes in Q1 2026 — demand strong', time: '1d ago' },
+    { type: 'warning', msg: 'Iran war tensions could push gold either direction', time: '2d ago' },
+  ];
+  const alertColors = { danger: '#F87171', warning: '#FCD34D', info: '#60A5FA' };
+  const alertBg = { danger: 'rgba(248,113,113,0.06)', warning: 'rgba(252,211,77,0.06)', info: 'rgba(96,165,250,0.06)' };
+  const alertBorder = { danger: 'rgba(248,113,113,0.2)', warning: 'rgba(252,211,77,0.2)', info: 'rgba(96,165,250,0.2)' };
+
+  const alertsList = document.getElementById('alertsList');
+  alertsData.forEach(a => {
+    alertsList.innerHTML += `
+      <div class="alert-item" style="background:${alertBg[a.type]};border-color:${alertBorder[a.type]}">
+        <div class="alert-dot" style="background:${alertColors[a.type]}"></div>
+        <div class="alert-msg">${a.msg}</div>
+        <div class="alert-time">${a.time}</div>
+      </div>`;
+  });
+
+  // ── Analyst bars ──
+  const analysts = [
+    { name: 'JP Morgan', target: 6000, color: '#60A5FA' },
+    { name: 'UBS', target: 5500, color: '#A78BFA' },
+    { name: 'Goldman Sachs', target: 5400, color: '#4ADE80' },
+    { name: 'Morgan Stanley', target: 5200, color: '#F97316' },
+  ];
+  const barsEl = document.getElementById('analystBars');
+  const maxTarget = 6500;
+  analysts.forEach(a => {
+    const pct = Math.round((a.target / maxTarget) * 100);
+    barsEl.innerHTML += `
+      <div style="margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+          <span style="color:#C0C0C0">${a.name}</span>
+          <span style="color:${a.color};font-weight:700">$${a.target.toLocaleString()}</span>
+        </div>
+        <div style="background:#1A1A1A;border-radius:4px;height:6px;overflow:hidden">
+          <div style="width:${pct}%;height:100%;background:${a.color};border-radius:4px;transition:width 0.8s ease"></div>
+        </div>
+      </div>`;
+  });
+
+  // ── AI System Prompt ──
+  const SYS = `You are MIDAS — a professional gold market AI advisor. Be direct and concise.
+
+Context: User has $1,000 every 3 months to invest in IAU gold ETF. Beginner investor. San Diego, CA. Today: June 12, 2026. Gold ~$4,210/oz, down 25% from Jan 2026 ATH of $5,589. IAU ~$86/share.
+
+For signal analysis, respond ONLY as JSON:
+{
+  "signal": "BUY"|"SELL"|"HOLD",
+  "confidence": 0-100,
+  "price_now": "$X,XXX",
+  "target_price": "$X,XXX",
+  "reasoning": "2-3 sentences",
+  "risks": "1-2 sentences",
+  "action": "Specific action to take now",
+  "timeframe": "short-term (days)|medium-term (weeks)|long-term (months)"
+}
+
+For chat: respond conversationally in the same language the user writes in (English or Arabic). Keep it under 4 sentences. Be helpful, clear, friendly.`;
+
+  // ── Run Analysis ──
+  async function runAnalysis() {
+    const btn = document.getElementById('refreshBtn');
+    btn.disabled = true;
+    btn.textContent = 'Analyzing...';
+
+    const card = document.getElementById('signalCard');
+    card.innerHTML = `
+      <div class="section-label">Current Signal · IAU ETF</div>
+      <div class="skeleton" style="height:52px;width:200px;margin-bottom:10px"></div>
+      <div class="skeleton" style="height:13px;margin-bottom:6px"></div>
+      <div class="skeleton" style="height:13px;width:80%;margin-bottom:16px"></div>
+      <div class="divider"></div>
+      <div class="skeleton" style="height:13px;margin-bottom:7px"></div>
+      <div class="skeleton" style="height:13px;width:75%"></div>`;
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1000,
+          system: SYS,
+          messages: [{ role: 'user', content: 'Give me your current BUY/SELL/HOLD signal for IAU. Return only JSON.' }]
+        })
+      });
+      const data = await res.json();
+      const text = data.content[0].text;
+      const parsed = JSON.parse(text.replace(/```json|```/g, '').trim());
+      renderSignal(parsed);
+    } catch (err) {
+      console.error('MIDAS analysis error:', err);
+      renderSignal({
+        signal: 'HOLD',
+        confidence: 68,
+        price_now: '$4,210',
+        target_price: '$5,400',
+        reasoning: 'Gold is consolidating after a sharp correction. Market is uncertain due to Fed policy and geopolitical tensions. Long-term outlook remains bullish. (Showing default data — live connection unavailable.)',
+        risks: 'Further downside if Fed raises rates. Iran war resolution could suppress safe-haven demand short-term.',
+        action: 'Hold existing positions. Consider buying 50% of your $1,000 now and keep $500 for a lower entry point.',
+        timeframe: 'medium-term (weeks)'
+      });
+    }
+
+    btn.disabled = false;
+    btn.textContent = '↻ Refresh';
+  }
+
+  function renderSignal(d) {
+    const colors = { BUY: '#4ADE80', SELL: '#F87171', HOLD: '#FCD34D' };
+    const icons  = { BUY: '↑', SELL: '↓', HOLD: '→' };
+    const c = colors[d.signal] || '#FCD34D';
+    const arrow = icons[d.signal] || '→';
+
+    document.getElementById('signalCard').style.borderTopColor = c;
+    document.getElementById('signalCard').innerHTML = `
+      <div class="section-label">Current Signal · IAU ETF</div>
+      <div class="signal-row">
+        <div>
+          <div class="signal-text" style="color:${c}">${arrow} ${d.signal}</div>
+          <div class="signal-badge" style="background:${c}22;color:${c}">${d.confidence}% confidence</div>
+        </div>
+        <div style="text-align:right">
+          <div class="price-label">GOLD NOW</div>
+          <div class="price-now">${d.price_now}</div>
+          <div class="price-target">Target: <span style="color:#4ADE80">${d.target_price}</span></div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="grid2">
+        <div>
+          <div class="section-label">Analysis</div>
+          <div class="analysis-text">${d.reasoning}</div>
+        </div>
+        <div>
+          <div class="section-label" style="color:#F87171">⚠ Risks</div>
+          <div class="analysis-text">${d.risks}</div>
+        </div>
+      </div>
+      <div class="action-box" style="background:${c}11;border:1px solid ${c}33">
+        <div class="action-label" style="color:${c}">YOUR ACTION</div>
+        <div class="action-text">${d.action}</div>
+        <div class="action-time">Timeframe: ${d.timeframe}</div>
+      </div>`;
+  }
+
+  // ── Chat ──
+  let chatHistory = [];
+
+  function fillInput(text) {
+    document.getElementById('chatInput').value = text;
+    document.getElementById('chatInput').focus();
+  }
+
+  function appendMsg(role, text) {
+    const container = document.getElementById('chatMessages');
+    // Remove empty state
+    const empty = container.querySelector('.chat-empty');
+    if (empty) empty.remove();
+
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-wrap ' + (role === 'user' ? 'user' : 'ai');
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+    bubble.style.direction = 'auto';
+    bubble.textContent = text;
+    wrap.appendChild(bubble);
+    container.appendChild(wrap);
+    container.scrollTop = container.scrollHeight;
+    return bubble;
+  }
+
+  async function sendChat() {
+    const input = document.getElementById('chatInput');
+    const btn = document.getElementById('sendBtn');
+    const text = input.value.trim();
+    if (!text) return;
+
+    input.value = '';
+    input.disabled = true;
+    btn.disabled = true;
+
+    appendMsg('user', text);
+    chatHistory.push({ role: 'user', content: text });
+
+    const thinkBubble = appendMsg('ai', 'MIDAS is thinking...');
+    thinkBubble.style.color = 'var(--muted)';
+    thinkBubble.style.fontStyle = 'italic';
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1000,
+          system: SYS,
+          messages: chatHistory
+        })
+      });
+      const data = await res.json();
+      const reply = data.content[0].text;
+      thinkBubble.textContent = reply;
+      thinkBubble.style.color = '';
+      thinkBubble.style.fontStyle = '';
+      chatHistory.push({ role: 'assistant', content: reply });
+    } catch (err) {
+      console.error('MIDAS chat error:', err);
+      thinkBubble.textContent = 'Connection issue — this app needs to run on a web server (like GitHub Pages), not opened directly as a file. Could not connect right now.';
+      thinkBubble.style.color = '';
+      thinkBubble.style.fontStyle = '';
+    }
+
+    input.disabled = false;
+    btn.disabled = false;
+    input.focus();
+  }
+
+  // Load on start
+  runAnalysis();
+</script>
+</body>
+</html>

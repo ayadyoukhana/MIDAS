@@ -1,0 +1,18 @@
+{
+  "name": "MIDAS Gold Advisor",
+  "short_name": "MIDAS",
+  "description": "Your AI-powered gold market advisor",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#0D0D0D",
+  "theme_color": "#C9A84C",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
